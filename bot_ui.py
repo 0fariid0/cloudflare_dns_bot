@@ -4,7 +4,22 @@ from telegram.error import BadRequest
 
 
 def compact_rows(buttons, width=2):
-    return [buttons[i:i + width] for i in range(0, len(buttons), width)]
+    rows = []
+    pending = []
+    for button in buttons:
+        if len(button.text) > 13:
+            if pending:
+                rows.append(pending)
+                pending = []
+            rows.append([button])
+        else:
+            pending.append(button)
+            if len(pending) == width:
+                rows.append(pending)
+                pending = []
+    if pending:
+        rows.append(pending)
+    return rows
 
 
 def page_items(items, context, section, size=10):

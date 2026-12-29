@@ -978,7 +978,7 @@ async def show_records_list(update, context):
         short = '@' if r['name'] == name else r['name'].removesuffix('.' + name)
         icon = '☁️' if r.get('proxied') else '▫️'
         lines.append(f"{i}. {short[:65]} [{r['type']}] → {r['content'][:100]}")
-        keyboard.append(InlineKeyboardButton(f"{icon} {short[:24]} · {r['type']}", callback_data=f"record_settings_{r['id']}"))
+        keyboard.append(InlineKeyboardButton(f"{i}. {icon} {short[:24]} · {r['type']}", callback_data=f"record_settings_{r['id']}"))
     rows = compact_rows(keyboard) + nav
     rows += [[InlineKeyboardButton("➕ رکورد جدید", callback_data="add_record"), InlineKeyboardButton("🔄 تازه‌سازی", callback_data="refresh_records")], [InlineKeyboardButton("🔙 دامنه‌ها", callback_data="ui_domains"), InlineKeyboardButton("🏠 خانه", callback_data="back_to_main")]]
     if error: lines.append(f"❌ {str(error)[:300]}")
@@ -1081,7 +1081,7 @@ async def show_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
     help_text = ("ℹ️ راهنمای مدیریت DNS\n\n"
         "🌐 دامنه‌ها: مشاهده، ایجاد و ویرایش رکوردها.\n"
         "📁 گروه‌ها: انتخاب چند رکورد از دامنه‌های مختلف و ویرایش یکجای آن‌ها.\n"
-        "IPهای گروه: هر IP یک ردیف دارد؛ ✏️ تغییر مقدار و 🗑 حذف با تأیید.\n"
+        "IPهای گروه: برای ویرایش یا حذف با تأیید، روی IP بزنید.\n"
         "🔁 تغییر گروهی: انتخاب آزاد رکوردها و تغییر IP با پیش‌نمایش.\n"
         "📡 مانیتورینگ: بررسی DNS و پورت مقصد و ارسال هشدار؛ بدون تغییر DNS.\n"
         "🤖 اتصال هوشمند: از تنظیمات رکورد A بدون پروکسی، برای جایگزینی خودکار IP.\n\n"

@@ -328,6 +328,20 @@ class Workflows(unittest.IsolatedAsyncioTestCase):
         with patch.object(cf,'get_record_details_strict',side_effect=AssertionError('Summary should not fetch records')):
             await self.click('dx_g_'+G)
 
+    async def test_mobile_ipv6_and_action_targets(self):
+        ip = '2001:0db8:1234:abcd:9876:ffff:aaaa:bbbb'
+        self.records[(Z,R)].update(type='AAAA', content=ip)
+        update = await self.click('dx_g_'+G)
+        text, rows = update.message.frames[-1]
+        self.assertIn(ip, text)
+        self.assertEqual(len(rows[0]), 1)
+        route = rows[0][0].callback_data
+        menu = await self.click(route)
+        text, rows = menu.message.frames[-1]
+        self.assertIn(ip, text)
+        self.assertEqual([b.callback_data for b in rows[0]],
+                         [route[:-2].replace('dx_br_', prefix) for prefix in ('dx_be_', 'dx_bd_')])
+
     async def test_group_page_shows_live_original_and_clone_ips_with_actions(self):
         await self.create('2.2.2.2')
         update=await self.click('dx_g_'+G)
@@ -336,8 +350,10 @@ class Workflows(unittest.IsolatedAsyncioTestCase):
         self.assertIn('2.2.2.2',labels)
         buttons=[b for row in update.message.frames[-1][1] for b in row]
         self.assertTrue(any(b.callback_data=='dx_cnew_'+G for b in buttons))
-        self.assertEqual(sum(b.callback_data.startswith('dx_be_') for b in buttons),2)
-        self.assertEqual(sum(b.callback_data.startswith('dx_bd_') for b in buttons),2)
+        for button in [b for b in buttons if b.callback_data.startswith('dx_br_')]:
+            menu = await self.click(button.callback_data)
+            actions = menu.message.frames[-1][1][0]
+            self.assertEqual([b.callback_data.split('_')[1] for b in actions], ['be','bd'])
         self.records[(Z,R)]['content']='9.9.9.9'
         update=await self.click('dx_g_'+G)
         labels=[b.text for row in update.message.frames[-1][1] for b in row]
@@ -459,11 +475,10 @@ class Workflows(unittest.IsolatedAsyncioTestCase):
         await self.create('2.2.2.2')
         update=await self.click('dx_g_'+G)
         rows=update.message.frames[-1][1]
-        ip_rows=[row for row in rows if any(b.callback_data.startswith('dx_be_') for b in row)]
+        ip_rows=[row for row in rows if any(b.callback_data.startswith('dx_br_') for b in row)]
         self.assertEqual(len(ip_rows),2)
         for row in ip_rows:
-            self.assertEqual(len(row),3)
-            self.assertEqual([b.text for b in row[1:]],['✏️','🗑'])
+            self.assertEqual(len(row),1)
         labels=[b.text for row in rows for b in row]
         for removed in ('اصلی','مدیریت کلون','تنظیمات گروه','اعضای اصلی','انتخاب اعضا'):
             self.assertFalse(any(removed in label for label in labels))
@@ -537,7 +552,7 @@ class Workflows(unittest.IsolatedAsyncioTestCase):
             with adv.db() as c:c.execute('INSERT INTO dns_group_members VALUES(?,?,?)',(G,Z,rid))
         await self.create('2.2.2.2')
         update=await self.click('dx_g_'+G)
-        ip_rows=[row for row in update.message.frames[-1][1] if len(row)==3 and row[1].text=='✏️' and row[2].text=='🗑']
+        ip_rows=[row for row in update.message.frames[-1][1] if len(row)==1 and row[0].callback_data.startswith('dx_br_')]
         self.assertEqual(len(ip_rows),2)
         self.assertEqual({row[0].text for row in ip_rows},{'1.1.1.1','2.2.2.2'})
         self.assertEqual(len(self.records),8)

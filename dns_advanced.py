@@ -192,9 +192,7 @@ async def groups_menu(update, core, uid, page=0):
             (SELECT COUNT(*) FROM dns_group_clones cl WHERE cl.group_id=g.id AND cl.owner=g.owner) clone_count
             FROM dns_groups g WHERE owner=? ORDER BY name""", (uid,)).fetchall()
     items,p = page_slice(rows,page)
-    keyboard = [[Button(f"📁 {txt(row['name'],35)}",callback_data=f"dx_g_{row['id']}"),
-                 Button('✏️',callback_data=f"dx_grename_{row['id']}"),
-                 Button('🗑',callback_data=f"dx_gdelq_{row['id']}")] for row in items]
+    keyboard = [[Button(f"📁 {txt(row['name'],35)}",callback_data=f"dx_g_{row['id']}")] for row in items]
     keyboard += pager(p,len(rows),"dx_groups_")
     keyboard += [[Button("➕ ساخت گروه", callback_data="dx_gnew")], back("back_to_main")]
     await show(update, f"📁 گروه‌های DNS ({len(rows)})\nبا انتخاب گروه، رکوردهای عضو و تنظیمات گروهی را مدیریت کنید.", keyboard)
@@ -409,9 +407,13 @@ async def search_records(update, core, uid, field, term):
 async def search_results(update,uid,page,notice=""):
     results=SEARCH_CACHE.get(uid,[])
     part,p=page_slice(list(enumerate(results)),page)
-    kb= compact_rows([row[0] for row in [[Button(f"{txt(r['name'],28)} {r['type']} | {txt(r['content'],12)}",callback_data=f"dx_sd_{i}")] for i,r in part]])
+    kb, details = [], []
+    for i, r in part:
+        value = txt(r['content'], 255 if r['type'] in ('A','AAAA','CNAME') else 60)
+        details.append(f"{i+1}. {txt(r['name'],50)} · {r['type']}\n{value}")
+        kb.append([Button(f"{i+1}. {txt(r['name'],32)}", callback_data=f"dx_sd_{i}")])
     kb+=pager(p,len(results),"dx_sp_")+ [back("dx_search")]
-    await show(update,f"🔎 نتایج جست‌وجو ({len(results)})\n{notice}",kb)
+    await show(update,f"🔎 نتایج جست‌وجو ({len(results)})\n{notice}"+"\n".join(details),kb)
 
 
 async def history_menu(update,core,uid,page):
@@ -471,9 +473,13 @@ async def monitor_records(update,core,uid,zid,page):
         await show(update,f"خطا: {txt(e,150)}",[back("dx_monitor")]);return
     part,p=page_slice(records,page)
     FEATURE_INPUT[uid]={"monitor_zone":zid}
-    kb= compact_rows([row[0] for row in [[Button(f"{txt(r['name'],30)} → {txt(r['content'],20)}",callback_data=f"dx_madd_{r['id']}")] for r in part]])
+    kb, details = [], []
+    for i, r in enumerate(part,p*PAGE_SIZE):
+        value = txt(r['content'], 255 if r['type'] in ('A','AAAA','CNAME') else 60)
+        details.append(f"{i+1}. {txt(r['name'],50)} · {r['type']}\n{value}")
+        kb.append([Button(f"{i+1}. {txt(r['name'],32)}", callback_data=f"dx_madd_{r['id']}")])
     kb+=pager(p,len(records),f"dx_mr_{zid}_")+[back("dx_monitor")]
-    await show(update,"رکورد A / AAAA برای مانیتورینگ انتخاب کنید:",kb)
+    await show(update,"رکورد A / AAAA برای مانیتورینگ انتخاب کنید:\n"+"\n".join(details),kb)
 
 
 async def check_monitor(m):
@@ -713,7 +719,7 @@ async def handle_callback(update,context,core):
         elif data.startswith('dx_gdelq_'):
             gid=data.split('_')[-1]
             if not group(uid,gid):raise ValueError("گروه پیدا نشد")
-            await show(update,"فقط گروه و ارتباط اعضا حذف می‌شود؛ هیچ رکورد DNS حذف نمی‌شود.",
+            await show(update,f"گروه «{group(uid,gid)['name']}» حذف شود؟\nفقط گروه و ارتباط اعضا حذف می‌شود؛ هیچ رکورد DNS حذف نمی‌شود.",
                        [[Button("🗑️ تأیید حذف گروه",callback_data=f"dx_gdel_{gid}")],back(f"dx_g_{gid}")])
         elif data.startswith('dx_gdel_'):
             gid=data.split('_')[-1]

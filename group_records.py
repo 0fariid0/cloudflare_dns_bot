@@ -64,9 +64,15 @@ async def dashboard(update, core, adv, uid, gid, page=0):
     kb = []
     for i in range(page*PAGE_SIZE, min(len(items), (page+1)*PAGE_SIZE)):
         _, typ, content, records = items[i]
-        kb.append([B(adv.txt(content,48), callback_data=f'dx_br_{token}_{i}_0'),
-                   B('✏️', callback_data=f'dx_be_{token}_{i}'),
-                   B('🗑', callback_data=f'dx_bd_{token}_{i}')])
+        label = adv.txt(content, 48)
+        if len(content) > 20:
+            lines.append(f"{i+1}. {typ} · {adv.txt(content, 255)}")
+            label = f"{i+1}. {adv.txt(content, 48)}"
+        kb.append([B(label, callback_data=f'dx_br_{token}_{i}_0')])
+    if items:
+        lines.append('برای ویرایش یا حذف، روی آدرس بزنید.')
+    if len(items) > PAGE_SIZE:
+        lines.append(f'صفحه {page+1} از {(len(items)+PAGE_SIZE-1)//PAGE_SIZE}')
     if not pairs:
         lines.append('هنوز عضوی ندارد؛ از «کنترل اعضا» عضو اضافه کنید.')
     if failed: lines.append(f'⚠️ دریافت {len(failed)} دامنه ناموفق بود؛ ردیف‌های آن نمایش داده نشدند.')
@@ -77,6 +83,8 @@ async def dashboard(update, core, adv, uid, gid, page=0):
     if (page+1)*PAGE_SIZE < len(items): nav.append(B('بعدی ➡️', callback_data=f'dx_view_{gid}_{page+1}'))
     if nav: kb.append(nav)
     kb += [[B('👥 کنترل اعضا', callback_data=f'dx_members_{gid}_0'), B('➕ کلون جدید', callback_data=f'dx_cnew_{gid}')],
+           [B('✏️ تغییر نام', callback_data=f'dx_grename_{gid}'),
+            B('🗑 حذف گروه', callback_data=f'dx_gdelq_{gid}')],
            [B('🔄 تازه‌سازی', callback_data=f'dx_view_{gid}_{page}')],
            adv.back('dx_groups')]
     await adv.show(update, '\n'.join(lines), kb)
@@ -97,15 +105,21 @@ async def records_menu(update, core, adv, uid, token, index, page=0):
     permitted = await adv.zones_for(core, uid)
     kind, typ, content, records = bucket
     part, page = adv.page_slice(list(enumerate(records)), page)
-    kb = []
+    scope = f'{len(records)} رکورد' if len(records)>1 else 'رکورد'
+    kb = [[B('✏️ ویرایش '+scope, callback_data=f'dx_be_{token}_{index}'),
+           B('🗑 حذف '+scope, callback_data=f'dx_bd_{token}_{index}')]]
+    lines = [f'{typ} · {content}', f'تعداد رکوردها برای این آدرس: {len(records)}']
+    if len(records)>1:
+        lines.append('ردیف اول روی همهٔ این رکوردها اعمال می‌شود. برای مدیریت تکی، نام رکورد را لمس کنید.')
     for n, (zid, r) in part:
         if zid not in permitted: continue
-        kb += [[B(adv.txt(r['name'],50), callback_data=f'dx_bo_{token}_{index}_{n}')],
-               [B('✏️ ویرایش رکورد', callback_data=f'dx_bo_{token}_{index}_{n}'),
-                B('🗑 حذف همین رکورد', callback_data=f'dx_bone_{token}_{index}_{n}')]]
+        kb.append([B('⚙️ '+adv.txt(r['name'],50), callback_data=f'dx_bo_{token}_{index}_{n}')])
+        if len(records)>1:
+            kb.append([B(f'🗑 حذف فقط رکورد {n+1}', callback_data=f'dx_bone_{token}_{index}_{n}')])
+            lines.append(f"{n+1}. {r['name']}")
     kb += adv.pager(page, len(records), f'dx_br_{token}_{index}_')
     kb.append(adv.back(f"dx_view_{v['gid']}_{v['page']}"))
-    await adv.show(update, f'{content}\nبرای تغییر جداگانه، رکورد را انتخاب کنید.', kb)
+    await adv.show(update, '\n'.join(lines), kb)
 
 
 async def preview(update, core, adv, uid, view, bucket, action, value=None, records=None):
@@ -264,7 +278,7 @@ async def members_menu(update,core,adv,uid,gid,page=0):
     part,page=adv.page_slice(list(enumerate(entries)),page)
     token=secrets.token_hex(6)
     MEMBER_VIEWS[uid]={'token':token,'gid':gid,'entries':entries,'at':time.monotonic()}
-    buttons=[B('🗑 '+adv.txt(e['name'],36),callback_data=f'dx_mpick_{token}_{i}') for i,e in part]
+    buttons=[B('➖ '+adv.txt(e['name'],36),callback_data=f'dx_mpick_{token}_{i}') for i,e in part]
     kb=adv.compact_rows(buttons)
     kb+=adv.pager(page,len(entries),f'dx_members_{gid}_')
     kb += [[B('➕ افزودن عضو',callback_data=f'dx_addz_{gid}_0')],adv.back(f'dx_g_{gid}')]
